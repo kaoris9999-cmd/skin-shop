@@ -12,7 +12,9 @@
     const name=text(value.name),link=safeUrl(value.link);
     const images=Array.isArray(value.images)?value.images.map(safeUrl).filter(Boolean).slice(0,3):[];
     if(!name||!link||!images.length)return null;
-    return {name,label:text(value.label),desc:text(value.desc),link,images,sortOrder:Number.isFinite(Number(value.sortOrder))?Number(value.sortOrder):1000};
+    const result={name,label:text(value.label),desc:text(value.desc),link,images,sortOrder:Number.isFinite(Number(value.sortOrder))?Number(value.sortOrder):1000};
+    if(value.soldOut===true)result.soldOut=true;
+    return result;
   }
   function projectMusic(value){
     if(!record(value))return null;

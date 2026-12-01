@@ -75,6 +75,7 @@
         .product-admin-info{min-width:0}.product-admin-name{margin:1px 0 7px;font-size:15px;line-height:1.6;font-weight:600;overflow-wrap:anywhere;word-break:keep-all}
         .product-admin-meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:11px;color:#7c7364}.product-admin-badge{padding:3px 8px;background:#ede9e0;border-radius:20px;color:#726959}.product-admin-badge.visible{background:#263029;color:#f4f4ec}
         .product-admin-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.product-admin-actions button{width:auto;margin:0;min-height:44px;font-size:12px;font-weight:500;padding:8px 14px;background:#eeebe4;color:#514a3e;border:1px solid #e0d9ce}.product-admin-actions .product-edit{background:#24231f;border-color:#24231f;color:#fff}.product-admin-actions .product-order{padding:8px 10px;min-width:44px}.product-admin-actions .product-order-up{margin-left:auto}
+        .product-admin-badge.sold-out{background:#412f26;color:#fff}.product-admin-actions .product-stock{border-color:#9f7d66;color:#563a28;background:#f5eae0}.product-admin-name .product-admin-badge{display:inline-block;margin-left:8px;font-size:11px;vertical-align:middle}
         .product-admin-actions button:disabled{cursor:default;opacity:.38}
         @media(max-width:480px){body{padding:10px}.container{padding:18px 14px;border-radius:12px}.product-fields{grid-template-columns:minmax(0,1fr) 100px;gap:8px}.product-form-heading span{font-size:10px}.product-admin-actions button{padding:8px 11px}.product-form-actions .reset-btn{padding:12px}}
 
@@ -127,7 +128,7 @@
             <div id="tab-product" class="form-group">
                 <section id="product-list-view">
                     <div class="product-form-heading"><h3>제품 관리</h3><span>COLLECTION</span></div>
-                    <p class="product-help">제품을 수정하고 홈페이지 공개 여부와 진열 순서를 관리하세요.</p>
+                    <p class="product-help">제품을 수정하고 품절, 홈페이지 공개 여부, 진열 순서를 관리하세요.</p>
                     <button id="product-add" type="button" onclick="startProductAdd()">+ 새 제품 추가</button>
                     <div class="item-list"><div class="product-list-heading"><h4>제품 목록</h4><span id="product-count"></span></div><p class="product-help">↑ ↓ 버튼으로 순서를 바꿀 수 있습니다. 휴지통으로 옮긴 제품은 홈페이지에서 내려가며 언제든 복원할 수 있습니다.</p><div id="product-list"></div></div>
                     <details id="product-trash"><summary>휴지통 <span id="product-trash-count">0</span></summary><p class="product-help">제품 정보는 보관됩니다. 복원하면 이전 공개 설정으로 돌아갑니다.</p><div id="product-trash-list"></div></details>
@@ -147,6 +148,7 @@
                     <details id="product-image-advanced" class="product-price-fields"><summary>이미지 주소 직접 입력 · 선택</summary><label for="p-image-urls">이미지 주소 · 최대 3개</label><textarea id="p-image-urls" rows="3" placeholder="https://...&#10;한 줄에 주소 하나씩 입력하세요" spellcheck="false"></textarea><p class="product-help">사진 업로드를 선택하면 업로드한 사진이 우선 적용됩니다.</p></details>
                     <details class="product-price-fields"><summary>가격 정보 · 선택</summary><p class="product-help">관리용으로 보관하며 홈페이지 카드에는 표시하지 않습니다.</p><div class="price-group"><div style="min-width:0;flex:1"><label for="p-price-normal">정상가</label><input type="text" id="p-price-normal" inputmode="numeric" placeholder="선택" oninput="formatNumber(this)"></div><div style="min-width:0;flex:1"><label for="p-price-sale">판매가</label><input type="text" id="p-price-sale" inputmode="numeric" placeholder="선택" oninput="formatNumber(this)"></div></div></details>
                     <div class="check-row"><input type="checkbox" id="p-visible" checked><label for="p-visible">홈페이지에 표시</label></div>
+                    <div class="check-row"><input type="checkbox" id="p-sold-out"><label for="p-sold-out">품절로 표시 · 구매 링크 비활성화</label></div>
                     <div class="product-save-bar"><p id="product-editor-status" class="product-status" role="status" aria-live="polite" hidden></p><div class="product-form-actions"><button id="p-btn" type="button" onclick="saveProduct()">새 제품 등록</button><button type="button" onclick="cancelProductEdit()" class="reset-btn">취소</button></div></div>
                 </section>
             </div>
@@ -208,7 +210,7 @@
     </div>
 
     <script src="/catalog-v817.js"></script>
-    <script src="/public-data.js"></script>
+    <script src="/public-data.js?v=20261201-sold-out"></script>
     <script>
         const firebaseConfig = {
             apiKey: "AIzaSyDUoJtrTbXdYaq1MG_QXipkGPC0frKTFHk",
@@ -519,7 +521,7 @@
             if (!files.length && imageInputs.length > 3) return productValidation('제품 이미지 주소는 최대 3개까지 입력할 수 있습니다.');
             if (!files.length && imageUrls.some(value => !value)) return productValidation('이미지 주소는 http:// 또는 https://로 시작하는 올바른 주소여야 합니다.');
             if (visible && !files.length && !imageUrls.length) return productValidation('홈페이지에 표시하려면 이미지를 최소 1장 등록해주세요.');
-            const data = {name, label: $('p-label').value.trim(), priceNormal: $('p-price-normal').value.trim(), priceSale, link, desc: $('p-desc').value.trim(), sortOrder, homepageVisible: visible, date: new Date().toISOString()};
+            const data = {name, label: $('p-label').value.trim(), priceNormal: $('p-price-normal').value.trim(), priceSale, link, desc: $('p-desc').value.trim(), sortOrder, homepageVisible: visible, soldOut: $('p-sold-out').checked ? true : null, date: new Date().toISOString()};
             let savedKey = key || productPendingKey;
             const success = await runProductOperation('제품 저장', async assertActive => {
                 const images = [];
@@ -544,6 +546,7 @@
             ['p-key','p-files','p-name','p-label','p-price-normal','p-price-sale','p-link','p-desc','p-old-imgs','p-image-urls'].forEach(id => $(id).value = '');
             $('p-order').value = Math.min(999999, Math.max(0, ...productsState.map(value => Number(value.sortOrder) || 0)) + 10);
             $('p-visible').checked = true;
+            $('p-sold-out').checked = false;
             $('p-btn').textContent = '새 제품 등록';
             $('product-form-title').textContent = '새 제품 추가';
             productPendingKey = null;
@@ -564,6 +567,7 @@
             $('p-old-imgs').value = JSON.stringify(Array.isArray(value.images) ? value.images : []);
             $('p-image-urls').value = (Array.isArray(value.images) ? value.images : []).map(productImageUrl).filter(Boolean).join('\n');
             $('p-visible').checked = value.homepageVisible === true;
+            $('p-sold-out').checked = value.soldOut === true;
             $('p-order').value = Number.isFinite(Number(value.sortOrder)) ? value.sortOrder : 0;
             $('p-btn').textContent = '수정 내용 저장';
             $('product-form-title').textContent = '제품 수정';
@@ -603,6 +607,14 @@
                 return productValidation('공개 전에 제품명·구매 링크·이미지를 확인하고 저장해주세요.');
             }
             await runProductOperation(visible ? '제품 공개' : '제품 숨김', () => writeProductPatch(key, {homepageVisible: visible, date: new Date().toISOString()}), visible ? '제품이 홈페이지에 표시됩니다.' : '제품을 홈페이지에서 숨겼습니다. 목록에서 다시 공개할 수 있습니다.');
+        }
+        async function setProductSoldOut(key, soldOut) {
+            if (operationBusy || !ensureSession() || !productReady) return;
+            const product = productsState.find(value => value.key === key);
+            if (!validKey(key) || !product || product.trashed === true) return productValidation('제품 목록을 다시 불러와주세요.');
+            await runProductOperation(soldOut ? '품절 처리' : '품절 해제',
+                () => writeProductPatch(key, {soldOut: soldOut ? true : null}),
+                soldOut ? '품절로 저장했습니다. 홈페이지가 공개 상태이면 품절 배지가 표시됩니다.' : '품절을 해제했습니다. 공개 설정은 그대로입니다.');
         }
         async function moveProduct(key, direction) {
             if (!ensureSession() || !productReady || ![-1, 1].includes(direction)) return;
@@ -965,6 +977,7 @@ function orderedMusicEntries(value){
                 }
                 const info = document.createElement('div'); info.className = 'product-admin-info';
                 const name = document.createElement('p'); name.className = 'product-admin-name'; name.textContent = String(product.name || '이름 없는 제품');
+                if (product.soldOut === true && product.trashed !== true) { const stock = document.createElement('span'); stock.className = 'product-admin-badge sold-out'; stock.textContent = '품절'; name.append(stock); }
                 const meta = document.createElement('div'); meta.className = 'product-admin-meta';
                 const status = document.createElement('span'); status.className = 'product-admin-badge' + (product.homepageVisible === true ? ' visible' : ''); status.textContent = product.trashed === true ? '휴지통' : product.homepageVisible === true ? '공개 중' : '숨김';
                 const order = document.createElement('span'); order.textContent = product.trashed === true ? '보관 중' : (activeProducts.indexOf(product) + 1) + '번째';
@@ -982,6 +995,7 @@ function orderedMusicEntries(value){
                 } else actions.append(
                     makeButton('수정', title + ' 수정', 'product-edit', () => editProduct(product.key, product)),
                     makeButton(product.homepageVisible === true ? '숨기기' : '공개하기', title + (product.homepageVisible === true ? ' 숨기기' : ' 공개하기'), 'product-visibility', () => setProductVisibility(product.key, product.homepageVisible !== true)),
+                    makeButton(product.soldOut === true ? '품절 해제' : '품절 처리', title + (product.soldOut === true ? ' 품절 해제' : ' 품절 처리'), 'product-stock', () => setProductSoldOut(product.key, product.soldOut !== true)),
                     makeButton('↑', title + ' 순서 위로', 'product-order product-order-up', () => moveProduct(product.key, -1), activeProducts.indexOf(product) === 0),
                     makeButton('↓', title + ' 순서 아래로', 'product-order', () => moveProduct(product.key, 1), activeProducts.indexOf(product) === activeProducts.length - 1),
                     makeButton('휴지통', title + ' 휴지통으로 이동', 'product-trash-button', () => setProductTrash(product.key, true))
