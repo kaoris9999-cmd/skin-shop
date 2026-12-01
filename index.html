@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta name="app-version" content="8.25-sold-out-card">
+<meta name="app-version" content="8.26-sold-out-visibility">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f2e9">
 <title>스킨어노인팅 · Skin Anointing</title>
-<meta name="application-version" content="8.25-sold-out-card">
+<meta name="application-version" content="8.26-sold-out-visibility">
 <meta name="description" content="가장 소중한 당신에게, 온전한 케어를 붓다. 18년의 피부 관리 경험을 바탕으로 피부·바디·두피를 위한 일상의 리추얼을 제안합니다.">
 <link rel="canonical" href="https://skinanointing.com/">
 <meta property="og:type" content="website">
@@ -110,7 +110,7 @@ h1,h2,h3{text-wrap:balance}p{text-wrap:pretty}
 .product-fallback span{font-size:10px;letter-spacing:.12em;font-weight:600;color:#786f67;overflow-wrap:anywhere}
 .product-fallback strong{font-size:22px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere;margin-top:6px}
 .product-sold-out .product-media img{filter:saturate(.48) brightness(.85)}
-.product-sold-out .sold-out-chip{background:#302925;color:#fff;border:1px solid rgba(255,255,255,.52);font-size:12px;font-weight:700;letter-spacing:.025em;white-space:nowrap;padding:8px 11px}
+.product-sold-out .sold-out-chip{inset:auto 0 0;display:flex;align-items:baseline;justify-content:center;gap:clamp(6px,1.4vw,12px);min-height:50px;box-sizing:border-box;padding:10px 6px;background:#302925;color:#fff;border-top:1px solid rgba(255,255,255,.42);border-radius:0;white-space:nowrap}.sold-out-chip strong{font-size:clamp(20px,4vw,29px);line-height:1;font-weight:800;letter-spacing:-.02em}.sold-out-chip small{font-size:clamp(9px,1.9vw,12px);font-weight:700;letter-spacing:.08em;color:#f4e9dc}
 .store-chip{position:absolute;z-index:3;right:14px;top:14px;background:rgba(248,247,241,.92);backdrop-filter:blur(10px);padding:9px 11px;border-radius:999px;font-size:10px;font-weight:600;letter-spacing:.06em}
 .product-copy{display:flex;flex-direction:column;gap:10px;flex:1;padding:21px 22px 24px}
 .product-copy p{margin:0 0 7px;font-size:10px;line-height:1.5;letter-spacing:.13em;font-weight:600;color:#8c837a}
@@ -370,7 +370,11 @@ function renderProducts(raw){
       const img=element('img');img.src=item.image;img.alt=item.name;img.loading='lazy';img.decoding='async';
       img.addEventListener('error',()=>img.remove(),{once:true});media.append(img);
     }
-    media.append(item.soldOut ? element('span','store-chip sold-out-chip','SOLD OUT · 품절') : element('span','store-chip',naver?'NAVER STORE ↗':'구매처 보기 ↗'));
+    if(item.soldOut){
+      const badge=element('div','store-chip sold-out-chip');
+      const english=element('small','','SOLD OUT');english.setAttribute('aria-hidden','true');
+      badge.append(element('strong','','품절'),english);media.append(badge);
+    }else media.append(element('span','store-chip',naver?'NAVER STORE ↗':'구매처 보기 ↗'));
     const copy=element('div','product-copy'),heading=element('div');
     if(item.label)heading.append(element('p','',item.label));
     heading.append(element('h3','',item.name));copy.append(heading);
