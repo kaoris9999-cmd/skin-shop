@@ -100,6 +100,10 @@
         #product-add{margin:8px 0 0}#product-list-view .item-list{margin-top:24px}
         @media(max-width:480px){.product-admin-actions{gap:7px}.product-admin-actions button{flex:1 0 auto}.product-admin-actions .product-order{flex:0 0 44px}.product-form-heading h3{font-size:22px}.product-save-bar{padding-bottom:max(14px,env(safe-area-inset-bottom))}}
         .campaign-preview{display:flex;gap:10px;align-items:center;background:#faf7ef;border:1px solid #d4c9b5;border-radius:16px;padding:12px;margin-bottom:12px}.campaign-preview img{width:56px;height:70px;object-fit:contain;background:#eee8dc;border-radius:9px;flex:none}.campaign-preview img[hidden]{display:none}.campaign-preview>div{flex:1;min-width:0}.campaign-preview small{display:block;color:#806840;font-size:10px}.campaign-preview strong{font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.campaign-preview p{margin:3px 0 0;font-size:11px;color:#766f62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.campaign-preview>span{background:#25261f;color:#fffaf0;padding:12px 8px;border-radius:9px;font-size:10px;white-space:nowrap}#campaign-save-status.error{color:#972a22}#campaign-save-status.success{color:#315c2b}
+            .tab-menu .tab-btn{flex:1 1 0;min-width:max-content}
+        .home-notice-preview[hidden]{display:none}
+        .home-notice-preview{background:#f9f4e9;color:#2d231c;border:1px solid #e7dccb;border-radius:14px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;line-height:1.55;font-size:14px;font-weight:600;white-space:pre-line;overflow-wrap:anywhere}
+        .home-notice-preview > :last-child{flex:none;color:#74592c}
     </style>
 </head>
 <body>
@@ -116,13 +120,14 @@
         </div>
 
         <div id="admin-section" style="display:none;" hidden>
-            <div style="text-align:center; margin-bottom:20px;"><b>관리자 모드 · V8.24</b></div>
+            <div style="text-align:center; margin-bottom:20px;"><b>관리자 모드 · V8.28</b></div>
 
             <div class="tab-menu">
                 <button class="tab-btn" onclick="showTab('product')">제품</button>
                 <button class="tab-btn active" onclick="showTab('campaign')">NOW</button>
                 <button class="tab-btn" onclick="showTab('music')">음악</button>
                 <button class="tab-btn" onclick="showTab('video')">영상</button>
+                <button class="tab-btn" onclick="showTab('home-notice')">홈 링크 박스</button>
             </div>
 
             <div id="tab-product" class="form-group">
@@ -175,6 +180,21 @@
                     <button class="secondary-btn" onclick="disableCampaign()">즉시 종료</button>
                 </div>
                 <p style="font-size:12px;color:#777;line-height:1.6">활성화하여 저장하면 홈페이지에 즉시 반영됩니다. OFF이거나 기간이 끝나면 상품 카드 대신 준비 중 안내가 표시됩니다.</p>
+            </div>
+
+            <div id="tab-home-notice" class="form-group">
+                <h3>홈 링크 박스</h3>
+                <p class="product-help">홈 첫 화면의 메인 사진 위쪽에 표시됩니다. 노출을 끄고 저장하면 방문자에게 보이지 않고 문구와 링크는 관리자에만 남습니다.</p>
+                <p id="home-notice-status" class="campaign-status" role="status" aria-live="polite"></p>
+                <label for="home-notice-text">표시할 문구</label>
+                <textarea id="home-notice-text" rows="3" maxlength="100" placeholder="예: 새 소식을 확인해 보세요"></textarea>
+                <label for="home-notice-link">누르면 열릴 링크 · 선택</label>
+                <input id="home-notice-link" type="url" maxlength="2048" placeholder="https://..." inputmode="url" spellcheck="false">
+                <div class="check-row"><input id="home-notice-enabled" type="checkbox"><label for="home-notice-enabled">홈페이지에 노출</label></div>
+                <p class="product-help">저장 전 미리보기</p>
+                <div id="home-notice-preview" class="home-notice-preview" hidden><span id="home-notice-preview-text"></span><span id="home-notice-preview-arrow" aria-hidden="true" hidden>↗</span></div>
+                <p id="home-notice-save-status" class="product-help" role="status" aria-live="polite"></p>
+                <button id="home-notice-save" type="button" onclick="saveHomeNotice()">링크 박스 저장</button>
             </div>
 
             <div id="tab-music" class="form-group">
@@ -235,6 +255,7 @@
         let productPendingKey = null, productSavedKey = null;
         let musicState = [], musicReady = false, musicPendingKey = null;
         const $ = id => document.getElementById(id);
+        let homeNoticeReady = false, homeNoticeDirty = false;
 
         function notice(message, kind = '') {
             const el = $('connection-status');
@@ -293,6 +314,11 @@
             document.querySelectorAll('#tab-music input, #tab-music textarea').forEach(el => el.disabled = false);
             document.querySelectorAll('#tab-campaign input, #tab-campaign textarea').forEach(el => el.disabled = false);
             campaignStatus('');
+            homeNoticeReady = false; homeNoticeDirty = false;
+            fillHomeNotice({});
+            setHomeNoticeInputs(false);
+            $('home-notice-status').textContent = '';
+            $('home-notice-save-status').textContent = '';
             setLoading(false);
         }
         function ensureSession() {
@@ -910,6 +936,7 @@ function orderedMusicEntries(value){
                 if (!hasAdminSession(epoch)) return;
                 if (path === 'products') productReady = false;
                 if (path === 'music') musicReady = false;
+                if (path === 'homeNotice') homeNoticeReady = false;
                 $(target).textContent = '서버 연결이 지연되고 있습니다. 인터넷 연결을 확인해주세요.';
             }, 20000);
             const onValue = snapshot => {
@@ -924,6 +951,7 @@ function orderedMusicEntries(value){
                 if (path === 'campaign/current') campaignReady = false;
                 if (path === 'products') productReady = false;
                 if (path === 'music') musicReady = false;
+                if (path === 'homeNotice') homeNoticeReady = false;
                 $(target).textContent = '불러오기 실패: ' + readableError(error);
                 notice('데이터 연결 오류: ' + readableError(error), 'error');
             });
@@ -1006,6 +1034,63 @@ function orderedMusicEntries(value){
             if (!activeProducts.length) container.textContent = '등록된 제품이 없습니다. 새 제품을 추가해주세요.';
             if (activeProducts.length === productsState.length) trashContainer.textContent = '휴지통이 비어 있습니다.';
         }
+        function previewHomeNotice() {
+            const text = $('home-notice-text').value.trim();
+            $('home-notice-preview').hidden = !text;
+            $('home-notice-preview-text').textContent = text;
+            $('home-notice-preview-arrow').hidden = !safeWebUrl($('home-notice-link').value, true);
+        }
+        function fillHomeNotice(value) {
+            $('home-notice-text').value = typeof value.text === 'string' ? value.text : '';
+            $('home-notice-link').value = typeof value.link === 'string' ? value.link : '';
+            $('home-notice-enabled').checked = value.enabled === true;
+            previewHomeNotice();
+        }
+        function setHomeNoticeInputs(disabled) {
+            document.querySelectorAll('#tab-home-notice input, #tab-home-notice textarea').forEach(el => { el.disabled = disabled; });
+        }
+        function showHomeNoticeState(published) {
+            const status = $('home-notice-status');
+            status.textContent = published ? '현재 노출 중' : '현재 숨김';
+            status.classList.toggle('live', published);
+        }
+        async function saveHomeNotice() {
+            if (!ensureSession()) return;
+            const status = $('home-notice-save-status');
+            if (!homeNoticeReady) { status.textContent = '설정을 아직 불러오지 못했습니다. 서버 연결을 확인해주세요.'; return; }
+            const text = $('home-notice-text').value.trim();
+            const rawLink = $('home-notice-link').value.trim();
+            const enabled = $('home-notice-enabled').checked;
+            const link = safeWebUrl(rawLink, true);
+            if (text.length > 100) { status.textContent = '문구는 100자까지 입력할 수 있어요.'; return; }
+            if (link === null || rawLink.length > 2048 || link.length > 2048) { status.textContent = '링크를 비워 두거나 올바른 http:// 또는 https:// 주소를 입력해주세요.'; return; }
+            if (enabled && !text) { status.textContent = '노출하려면 먼저 표시할 문구를 입력해주세요.'; $('home-notice-text').focus(); return; }
+            const draft = {text, link, enabled};
+            const epoch = authEpoch;
+            setHomeNoticeInputs(true);
+            status.textContent = '저장하는 중입니다.';
+            const ok = await runOperation('링크 박스 저장', async assertActive => {
+                assertActive();
+                await db.ref('homeNotice').set(enabled ? {draft, published: {text, link}} : {draft});
+            }, '홈 링크 박스 설정을 저장했습니다.');
+            if (!hasAdminSession(epoch)) return;
+            setHomeNoticeInputs(false);
+            if (ok) {
+                homeNoticeDirty = false;
+                fillHomeNotice(draft);
+                showHomeNoticeState(enabled);
+                status.textContent = enabled ? '저장했습니다. 홈페이지에 표시됩니다.' : '숨김 상태로 저장했습니다.';
+            } else {
+                status.textContent = '저장하지 못했습니다. 입력값은 그대로입니다. 위 오류를 확인해주세요.';
+            }
+        }
+        document.querySelectorAll('#tab-home-notice input, #tab-home-notice textarea').forEach(input => {
+            input.addEventListener('input', () => {
+                homeNoticeDirty = true;
+                $('home-notice-save-status').textContent = '아직 저장하지 않은 변경 내용이 있습니다.';
+                previewHomeNotice();
+            });
+        });
         function loadData() {
             if (!hasAdminSession()) return;
             subscribe('campaign/current', snapshot => {
@@ -1015,6 +1100,12 @@ function orderedMusicEntries(value){
                 if (!campaignDirty) fillCampaign(lastCampaign);
                 showCampaignStatus(lastCampaign);
             }, 'campaign-status');
+            subscribe('homeNotice', snapshot => {
+                const value = snapshot.val() || {};
+                homeNoticeReady = true;
+                if (!homeNoticeDirty) fillHomeNotice(value.draft || {});
+                showHomeNoticeState(!!value.published);
+            }, 'home-notice-status');
             subscribe('products', renderProducts, 'product-list');
             subscribe('music', renderMusic, 'music-list-admin');
             subscribe('videos', snapshot => renderList('video-list-admin', snapshot, 'videos', 'title', null), 'video-list-admin');
@@ -1026,7 +1117,7 @@ function orderedMusicEntries(value){
             await (collection === 'music' ? runMusicOperation : runOperation)('항목 삭제', () => collection === 'music' ? db.ref().update({['music/' + key]: null, ['public/music/' + key]: null}) : db.ref(collection + '/' + key).remove(), '항목이 삭제되었습니다.');
         }
         function showTab(tab) {
-            if (!['product','campaign','music','video'].includes(tab)) return;
+            if (!['product','campaign','music','video','home-notice'].includes(tab)) return;
             document.querySelectorAll('.form-group').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
             $('tab-' + tab).classList.add('active');
