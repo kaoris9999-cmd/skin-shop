@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta name="app-version" content="8.28-home-notice">
+<meta name="app-version" content="8.29-home-notice-photo">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f2e9">
 <title>스킨어노인팅 · Skin Anointing</title>
-<meta name="application-version" content="8.28-home-notice">
+<meta name="application-version" content="8.29-home-notice-photo">
 <meta name="description" content="가장 소중한 당신에게, 온전한 케어를 붓다. 18년의 피부 관리 경험을 바탕으로 피부·바디·두피를 위한 일상의 리추얼을 제안합니다.">
 <link rel="canonical" href="https://skinanointing.com/">
 <meta property="og:type" content="website">
@@ -226,9 +226,11 @@ html{scroll-padding-bottom:calc(142px + env(safe-area-inset-bottom))}
 }
 /* Manually published message, inside the top of the existing hero photograph. */
 .hero.has-home-notice{flex-direction:column;justify-content:space-between;align-items:flex-start;gap:28px}
-.home-notice[hidden],.home-notice a[hidden],.home-notice span[hidden]{display:none}
+.home-notice[hidden],.home-notice [hidden]{display:none}
 .home-notice{width:min(560px,100%);border:1px solid #fff8e9;border-radius:17px;background:#f9f4e9;color:#2d231c;box-shadow:0 9px 28px rgba(44,31,19,.13)}
 .home-notice a,.home-notice .home-notice-plain{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:50px;padding:13px 18px;font-size:15px;font-weight:600;line-height:1.55;overflow-wrap:anywhere;white-space:pre-line}
+.home-notice .home-notice-photo{flex:0 0 50px;width:50px;height:50px;object-fit:cover;border-radius:8px;background:#efe5d3}
+.home-notice .home-notice-copy{flex:1;min-width:0}
 .home-notice a{border-radius:inherit}
 .home-notice a:hover{background:#efe5d3}
 .home-notice .home-notice-arrow{flex:none;font-size:19px;color:#74592c}
@@ -286,8 +288,8 @@ html{scroll-padding-bottom:calc(142px + env(safe-area-inset-bottom))}
   <div class="container hero-wrap">
     <section class="hero" aria-label="Skin Anointing 브랜드 소개">
       <div class="home-notice" id="homeNotice" hidden>
-        <a id="homeNoticeLink" target="_blank" rel="noopener noreferrer" hidden><span id="homeNoticeLinkText"></span><span class="home-notice-arrow" aria-hidden="true">↗</span></a>
-        <span class="home-notice-plain" id="homeNoticeText" hidden></span>
+        <a id="homeNoticeLink" target="_blank" rel="noopener noreferrer" hidden><img class="home-notice-photo" id="homeNoticeLinkPhoto" width="50" height="50" alt="" decoding="async" hidden><span class="home-notice-copy" id="homeNoticeLinkText"></span><span class="home-notice-arrow" aria-hidden="true">↗</span></a>
+        <div class="home-notice-plain" id="homeNoticePlain" hidden><img class="home-notice-photo" id="homeNoticePlainPhoto" width="50" height="50" alt="" decoding="async" hidden><span class="home-notice-copy" id="homeNoticeText"></span></div>
       </div>
       <div class="hero-panel">
         <img class="hero-logo" src="brand-d665bdbd7703fe28.webp" alt="Skin Anointing" width="750" height="342">
@@ -841,6 +843,12 @@ nowCta.addEventListener('click',()=>{
   if(campaignLoadState!=='ready'||!campaignIsLive(campaignState)){renderCampaign();return;}
   window.open(safeCampaignLink(campaignState.link),'_blank','noopener,noreferrer');
 });
+function setHomeNoticePhoto(image, value){
+  const photo=typeof value==='string'&&value.length<=30000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)?value:'';
+  image.hidden=!photo;
+  if(photo){if(image.getAttribute('src')!==photo)image.src=photo;}
+  else image.removeAttribute('src');
+}
 function renderHomeNotice(value){
   const box=document.getElementById('homeNotice');
   const link=document.getElementById('homeNoticeLink');
@@ -853,7 +861,9 @@ function renderHomeNotice(value){
   box.hidden=!visible;
   box.closest('.hero').classList.toggle('has-home-notice',visible);
   link.hidden=!visible||!safeLink;
-  plain.hidden=!visible||!!safeLink;
+  document.getElementById('homeNoticePlain').hidden=!visible||!!safeLink;
+  setHomeNoticePhoto(document.getElementById('homeNoticeLinkPhoto'),visible&&safeLink?value?.photo:'');
+  setHomeNoticePhoto(document.getElementById('homeNoticePlainPhoto'),visible&&!safeLink?value?.photo:'');
   linkText.textContent=visible&&safeLink?text:'';
   plain.textContent=visible&&!safeLink?text:'';
   if(visible&&safeLink)link.href=safeLink;

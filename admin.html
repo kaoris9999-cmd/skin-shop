@@ -101,9 +101,12 @@
         @media(max-width:480px){.product-admin-actions{gap:7px}.product-admin-actions button{flex:1 0 auto}.product-admin-actions .product-order{flex:0 0 44px}.product-form-heading h3{font-size:22px}.product-save-bar{padding-bottom:max(14px,env(safe-area-inset-bottom))}}
         .campaign-preview{display:flex;gap:10px;align-items:center;background:#faf7ef;border:1px solid #d4c9b5;border-radius:16px;padding:12px;margin-bottom:12px}.campaign-preview img{width:56px;height:70px;object-fit:contain;background:#eee8dc;border-radius:9px;flex:none}.campaign-preview img[hidden]{display:none}.campaign-preview>div{flex:1;min-width:0}.campaign-preview small{display:block;color:#806840;font-size:10px}.campaign-preview strong{font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.campaign-preview p{margin:3px 0 0;font-size:11px;color:#766f62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.campaign-preview>span{background:#25261f;color:#fffaf0;padding:12px 8px;border-radius:9px;font-size:10px;white-space:nowrap}#campaign-save-status.error{color:#972a22}#campaign-save-status.success{color:#315c2b}
             .tab-menu .tab-btn{flex:1 1 0;min-width:max-content}
-        .home-notice-preview[hidden]{display:none}
+        .home-notice-preview[hidden],.home-notice-preview [hidden],#home-notice-remove-photo[hidden]{display:none}
         .home-notice-preview{background:#f9f4e9;color:#2d231c;border:1px solid #e7dccb;border-radius:14px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;line-height:1.55;font-size:14px;font-weight:600;white-space:pre-line;overflow-wrap:anywhere}
-        .home-notice-preview > :last-child{flex:none;color:#74592c}
+        .home-notice-preview > :last-child{flex:none;color:#74592c;font-size:19px}
+        .home-notice-preview img{flex:0 0 50px;width:50px;height:50px;border-radius:8px;object-fit:cover;background:#efe5d3}
+        #home-notice-preview-text{flex:1;min-width:0}
+        #home-notice-remove-photo{width:auto;padding:7px 11px;margin:4px 0;background:#eee7db;color:#30261f;font-size:13px}
     </style>
 </head>
 <body>
@@ -120,7 +123,7 @@
         </div>
 
         <div id="admin-section" style="display:none;" hidden>
-            <div style="text-align:center; margin-bottom:20px;"><b>관리자 모드 · V8.28</b></div>
+            <div style="text-align:center; margin-bottom:20px;"><b>관리자 모드 · V8.29</b></div>
 
             <div class="tab-menu">
                 <button class="tab-btn" onclick="showTab('product')">제품</button>
@@ -190,9 +193,13 @@
                 <textarea id="home-notice-text" rows="3" maxlength="100" placeholder="예: 새 소식을 확인해 보세요"></textarea>
                 <label for="home-notice-link">누르면 열릴 링크 · 선택</label>
                 <input id="home-notice-link" type="url" maxlength="2048" placeholder="https://..." inputmode="url" spellcheck="false">
+                <label for="home-notice-photo">작은 사진 · 선택</label>
+                <input id="home-notice-photo" type="file" accept="image/jpeg,image/png,image/webp">
+                <p class="product-help">JPG·PNG·WebP 1장(10MB 이하). 문구 왼쪽에 작은 정사각형으로 보여요.</p>
+                <button id="home-notice-remove-photo" type="button" hidden>사진 빼기</button>
                 <div class="check-row"><input id="home-notice-enabled" type="checkbox"><label for="home-notice-enabled">홈페이지에 노출</label></div>
                 <p class="product-help">저장 전 미리보기</p>
-                <div id="home-notice-preview" class="home-notice-preview" hidden><span id="home-notice-preview-text"></span><span id="home-notice-preview-arrow" aria-hidden="true" hidden>↗</span></div>
+                <div id="home-notice-preview" class="home-notice-preview" hidden><img id="home-notice-preview-photo" width="50" height="50" alt="" hidden><span id="home-notice-preview-text"></span><span id="home-notice-preview-arrow" aria-hidden="true" hidden>↗</span></div>
                 <p id="home-notice-save-status" class="product-help" role="status" aria-live="polite"></p>
                 <button id="home-notice-save" type="button" onclick="saveHomeNotice()">링크 박스 저장</button>
             </div>
@@ -256,6 +263,7 @@
         let musicState = [], musicReady = false, musicPendingKey = null;
         const $ = id => document.getElementById(id);
         let homeNoticeReady = false, homeNoticeDirty = false;
+        let homeNoticePhoto = '', homeNoticePhotoJob = 0, homeNoticePhotoBusy = false;
 
         function notice(message, kind = '') {
             const el = $('connection-status');
@@ -1034,13 +1042,43 @@ function orderedMusicEntries(value){
             if (!activeProducts.length) container.textContent = '등록된 제품이 없습니다. 새 제품을 추가해주세요.';
             if (activeProducts.length === productsState.length) trashContainer.textContent = '휴지통이 비어 있습니다.';
         }
+        function validHomeNoticePhoto(value) {
+            return typeof value === 'string' && value.length <= 30000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : '';
+        }
+        async function makeHomeNoticeThumb(file) {
+            const bitmap = await createImageBitmap(file, {imageOrientation:'from-image'});
+            try {
+                const canvas = document.createElement('canvas');
+                const edge = Math.min(bitmap.width, bitmap.height);
+                const size = Math.min(192, edge);
+                if (!size) throw new Error('empty image');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d', {alpha:false});
+                ctx.fillStyle = '#f9f4e9'; ctx.fillRect(0, 0, size, size);
+                ctx.drawImage(bitmap, (bitmap.width-edge)/2, (bitmap.height-edge)/2, edge, edge, 0, 0, size, size);
+                for (const quality of [0.84, 0.72, 0.59, 0.44]) {
+                    const result = validHomeNoticePhoto(canvas.toDataURL('image/jpeg', quality));
+                    if (result) return result;
+                }
+                throw new Error('thumbnail limit');
+            } finally { bitmap.close(); }
+        }
         function previewHomeNotice() {
             const text = $('home-notice-text').value.trim();
-            $('home-notice-preview').hidden = !text;
+            $('home-notice-preview').hidden = !text && !homeNoticePhoto;
+            const image = $('home-notice-preview-photo');
+            image.hidden = !homeNoticePhoto;
+            if (homeNoticePhoto) {
+                if (image.getAttribute('src') !== homeNoticePhoto) image.src = homeNoticePhoto;
+            } else image.removeAttribute('src');
+            $('home-notice-remove-photo').hidden = !homeNoticePhoto;
             $('home-notice-preview-text').textContent = text;
             $('home-notice-preview-arrow').hidden = !safeWebUrl($('home-notice-link').value, true);
         }
         function fillHomeNotice(value) {
+            homeNoticePhotoJob++; homeNoticePhotoBusy = false;
+            homeNoticePhoto = validHomeNoticePhoto(value.photo);
+            $('home-notice-photo').value = '';
             $('home-notice-text').value = typeof value.text === 'string' ? value.text : '';
             $('home-notice-link').value = typeof value.link === 'string' ? value.link : '';
             $('home-notice-enabled').checked = value.enabled === true;
@@ -1057,6 +1095,7 @@ function orderedMusicEntries(value){
         async function saveHomeNotice() {
             if (!ensureSession()) return;
             const status = $('home-notice-save-status');
+            if (homeNoticePhotoBusy) { status.textContent = '사진을 준비하고 있어요. 미리보기가 나오면 저장해주세요.'; return; }
             if (!homeNoticeReady) { status.textContent = '설정을 아직 불러오지 못했습니다. 서버 연결을 확인해주세요.'; return; }
             const text = $('home-notice-text').value.trim();
             const rawLink = $('home-notice-link').value.trim();
@@ -1065,13 +1104,14 @@ function orderedMusicEntries(value){
             if (text.length > 100) { status.textContent = '문구는 100자까지 입력할 수 있어요.'; return; }
             if (link === null || rawLink.length > 2048 || link.length > 2048) { status.textContent = '링크를 비워 두거나 올바른 http:// 또는 https:// 주소를 입력해주세요.'; return; }
             if (enabled && !text) { status.textContent = '노출하려면 먼저 표시할 문구를 입력해주세요.'; $('home-notice-text').focus(); return; }
-            const draft = {text, link, enabled};
+            const content = homeNoticePhoto ? {text, link, photo:homeNoticePhoto} : {text, link};
+            const draft = {...content, enabled};
             const epoch = authEpoch;
             setHomeNoticeInputs(true);
             status.textContent = '저장하는 중입니다.';
             const ok = await runOperation('링크 박스 저장', async assertActive => {
                 assertActive();
-                await db.ref('homeNotice').set(enabled ? {draft, published: {text, link}} : {draft});
+                await db.ref('homeNotice').set(enabled ? {draft, published:content} : {draft});
             }, '홈 링크 박스 설정을 저장했습니다.');
             if (!hasAdminSession(epoch)) return;
             setHomeNoticeInputs(false);
@@ -1084,7 +1124,40 @@ function orderedMusicEntries(value){
                 status.textContent = '저장하지 못했습니다. 입력값은 그대로입니다. 위 오류를 확인해주세요.';
             }
         }
-        document.querySelectorAll('#tab-home-notice input, #tab-home-notice textarea').forEach(input => {
+        $('home-notice-photo').addEventListener('change', async event => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (!file || !hasAdminSession() || operationBusy) return;
+            const job = ++homeNoticePhotoJob, epoch = authEpoch;
+            const status = $('home-notice-save-status');
+            if (!file.size || file.size > 10 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(file.type)) {
+                homeNoticePhotoBusy = false;
+                status.textContent = '10MB 이하의 JPG, PNG, WebP 사진을 선택해주세요.';
+                return;
+            }
+            homeNoticeDirty = true; homeNoticePhotoBusy = true;
+            status.textContent = '사진을 준비하고 있어요.';
+            try {
+                const thumb = await makeHomeNoticeThumb(file);
+                if (job !== homeNoticePhotoJob || !hasAdminSession(epoch)) return;
+                homeNoticePhoto = thumb;
+                previewHomeNotice();
+                status.textContent = '사진을 선택했어요. 저장하면 적용돼요.';
+            } catch (_) {
+                if (job === homeNoticePhotoJob && hasAdminSession(epoch)) status.textContent = '사진을 열 수 없어요. 다른 사진으로 다시 시도해주세요.';
+            } finally {
+                if (job === homeNoticePhotoJob) homeNoticePhotoBusy = false;
+            }
+        });
+        $('home-notice-remove-photo').addEventListener('click', () => {
+            if (!hasAdminSession() || operationBusy) return;
+            homeNoticePhotoJob++; homeNoticePhotoBusy = false;
+            homeNoticePhoto = ''; homeNoticeDirty = true;
+            previewHomeNotice();
+            $('home-notice-save-status').textContent = '사진을 뺐어요. 저장하면 적용돼요.';
+            $('home-notice-photo').focus();
+        });
+        document.querySelectorAll('#tab-home-notice input:not([type="file"]), #tab-home-notice textarea').forEach(input => {
             input.addEventListener('input', () => {
                 homeNoticeDirty = true;
                 $('home-notice-save-status').textContent = '아직 저장하지 않은 변경 내용이 있습니다.';
