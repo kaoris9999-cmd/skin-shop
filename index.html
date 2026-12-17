@@ -722,16 +722,15 @@ function campaignTime(value){
   const time=Number(value);
   return Number.isFinite(time)&&time>0?time:NaN;
 }
-function campaignIsLive(c){
-  if(!c||c.enabled!==true||!safeCampaignLink(c.link)) return false;
+function campaignMode(c, t=Date.now()){
+  if(!c||c.enabled!==true) return 'off';
   const start=campaignTime(c.startAt),end=campaignTime(c.endAt);
-  if(Number.isNaN(start)||Number.isNaN(end)) return false;
-  if(start!==null&&end!==null&&end<=start) return false;
-  const t=Date.now();
-  if(start!==null&&t<start) return false;
-  if(end!==null&&t>=end) return false;
-  return true;
+  if(Number.isNaN(start)||Number.isNaN(end)||(start!==null&&end!==null&&end<=start)) return 'off';
+  if(end!==null&&t>=end) return 'off';
+  if(!safeCampaignLink(c.link)||(start!==null&&t<start)) return 'preview';
+  return 'live';
 }
+function campaignIsLive(c){return campaignMode(c)==='live';}
 function kDate(ms){if(!ms)return '';try{return new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(Number(ms)));}catch(e){return ''}}
 function scheduleCampaignBoundary(){
   clearTimeout(campaignBoundaryTimer);
@@ -741,18 +740,19 @@ function scheduleCampaignBoundary(){
   if(future.length) campaignBoundaryTimer=setTimeout(renderCampaign,Math.min(2147483647,Math.max(1,Math.min(...future)-now+25)));
 }
 function renderCampaign(){
-  const c=campaignState; const live=campaignLoadState==='ready'&&campaignIsLive(c);
+  const c=campaignState, mode=campaignLoadState==='ready'?campaignMode(c):'off';
+  const live=mode==='live', preview=mode==='preview', visible=live||preview;
   const ctaHadFocus=document.activeElement===nowCta;
-  nowFloat.classList.toggle('is-live',live);
-  nowLabel.textContent=campaignLoadState==='loading'?'혜택 확인 중':campaignLoadState==='error'?'혜택 다시 확인':live?(c.title||'지금 진행 중인 공구'):'다음 공구 준비 중';
-  nowEyebrow.textContent=live?'공구 진행 중':'공구·혜택';
-  nowSummary.textContent=live?(c.text||'등록된 공구 혜택을 확인해 보세요.') : '';
-  nowSummary.hidden=!live;
-  nowAction.textContent=live?'공구 보기 →':'→';
-  nowFloat.setAttribute('aria-label',live?'공구 보기 · '+nowLabel.textContent:'공구·혜택 · '+nowLabel.textContent);
-  const imageUrl=live&&typeof c.imageUrl==='string'&&c.imageUrl.length<=2048&&c.imageUrl.startsWith('https://')?safeCampaignLink(c.imageUrl):'';
-  setCampaignImage(nowThumb,live?(imageUrl||'brand-d665bdbd7703fe28.webp'):'','');
-  setCampaignImage(nowImage,imageUrl,live?(c.title||'공구 상품'):'');
+  nowFloat.classList.toggle('is-live',visible);
+  nowLabel.textContent=campaignLoadState==='loading'?'혜택 확인 중':campaignLoadState==='error'?'혜택 다시 확인':visible?(c.title||(preview?'공구 오픈 예정':'지금 진행 중인 공구')):'다음 공구 준비 중';
+  nowEyebrow.textContent=preview?'공구 오픈 예정':live?'공구 진행 중':'공구·혜택';
+  nowSummary.textContent=visible?(c.text||(preview?'공구 예고를 확인해 보세요.':'등록된 공구 혜택을 확인해 보세요.')):'';
+  nowSummary.hidden=!visible;
+  nowAction.textContent=preview?'예고 보기 →':live?'공구 보기 →':'→';
+  nowFloat.setAttribute('aria-label',(preview?'공구 예고 보기':live?'공구 보기':'공구·혜택')+' · '+nowLabel.textContent);
+  const imageUrl=visible&&typeof c.imageUrl==='string'&&c.imageUrl.length<=2048&&c.imageUrl.startsWith('https://')?safeCampaignLink(c.imageUrl):'';
+  setCampaignImage(nowThumb,visible?(imageUrl||'brand-d665bdbd7703fe28.webp'):'','');
+  setCampaignImage(nowImage,imageUrl,visible?(c.title||'공구 상품'):'');
   nowContent.setAttribute('aria-busy',String(campaignLoadState==='loading'));
   nowPeriod.textContent=''; nowCta.hidden=true;
   if(campaignLoadState==='loading'){
@@ -763,12 +763,13 @@ function renderCampaign(){
     nowBadge.textContent='공구·혜택';
     nowTitle.textContent='혜택 정보를 불러오지 못했습니다.';
     nowText.textContent='잠시 후 공구·혜택을 다시 눌러 확인해 주세요.';
-  }else if(live){
-    nowBadge.textContent=c.badge||'공구 진행 중';
-    nowTitle.textContent=c.title||'지금 만나보세요';
-    nowText.textContent=c.text||'현재 진행 중인 특별 혜택이 있습니다.';
-    const a=kDate(c.startAt),b=kDate(c.endAt); nowPeriod.textContent=(a||b)?[a,b].filter(Boolean).join(' — '):'';
-    nowCta.hidden=false; nowCtaText.textContent=c.buttonText||'공구 구매하러 가기';
+  }else if(visible){
+    nowBadge.textContent=preview?'공구 오픈 예정':(c.badge||'공구 진행 중');
+    nowTitle.textContent=c.title||(preview?'곧 만나보세요':'지금 만나보세요');
+    nowText.textContent=c.text||(preview?'구매 링크는 오픈 후 확인할 수 있어요.':'현재 진행 중인 특별 혜택이 있습니다.');
+    const a=kDate(c.startAt),b=kDate(c.endAt);
+    nowPeriod.textContent=preview?(a?'오픈 예정 · '+a:''):(a||b)?[a,b].filter(Boolean).join(' — '):'';
+    if(live){nowCta.hidden=false; nowCtaText.textContent=c.buttonText||'공구 구매하러 가기';}
   }else{
     nowBadge.textContent='공구·혜택';
     nowTitle.textContent='다음 혜택을 준비하고 있어요';

@@ -171,18 +171,18 @@
                 <details class="product-price-fields"><summary>이미지 주소 직접 입력 · 선택</summary><label for="c-image-url">이미지 주소</label><input type="url" id="c-image-url" maxlength="2048" placeholder="https://..."></details>
                 <label for="c-title">공구 상품명</label><input type="text" id="c-title" maxlength="80" placeholder="예: 바이옴 클렌징 세럼">
                 <label for="c-text">상품 소개 · 혜택 문구</label><textarea id="c-text" rows="3" maxlength="240" placeholder="상품 특징과 실제 공구 혜택을 짧게 알려주세요"></textarea>
-                <label for="c-link">공구 전용 구매 링크</label><input type="url" id="c-link" placeholder="https://...">
+                <label for="c-link">공구 전용 구매 링크 · 선택</label><input type="url" id="c-link" placeholder="https://..."><p class="product-help">비워두고 활성화하면 사진과 문구가 예고로 먼저 표시되며 구매 버튼은 숨겨집니다. 오픈할 때 링크를 넣고 다시 저장하세요. 시작 시간을 설정했다면 그 전에는 링크가 있어도 예고만 표시됩니다.</p>
                 <label for="c-button">구매 버튼 문구 · 선택</label><input type="text" id="c-button" maxlength="24" placeholder="예: 공구 구매하러 가기">
                 <label for="c-start">시작일 · 시간 (선택, 한국 시간)</label><input type="datetime-local" id="c-start">
                 <label for="c-end">종료일 · 시간 (선택, 한국 시간)</label><input type="datetime-local" id="c-end">
                 <p class="product-help" style="margin-top:22px">고정 카드 미리보기 · 저장 전 화면</p>
-                <div class="campaign-preview" aria-label="공구 카드 미리보기"><img id="c-preview-image" alt="공구 상품 미리보기" hidden><div><small>공구 진행 중</small><strong id="c-preview-title">공구 상품명</strong><p id="c-preview-text">상품 소개와 혜택 문구</p></div><span>공구 보기 →</span></div>
+                <div class="campaign-preview" aria-label="공구 카드 미리보기"><img id="c-preview-image" alt="공구 상품 미리보기" hidden><div><small id="c-preview-badge">공구 오픈 예정</small><strong id="c-preview-title">공구 상품명</strong><p id="c-preview-text">상품 소개와 혜택 문구</p></div><span id="c-preview-action">예고 보기 →</span></div>
                 <p id="campaign-save-status" class="product-help" role="status" aria-live="polite"></p>
                 <div class="campaign-actions">
                     <button onclick="saveCampaign()">공구 상품 저장</button>
                     <button class="secondary-btn" onclick="disableCampaign()">즉시 종료</button>
                 </div>
-                <p style="font-size:12px;color:#777;line-height:1.6">활성화하여 저장하면 홈페이지에 즉시 반영됩니다. OFF이거나 기간이 끝나면 상품 카드 대신 준비 중 안내가 표시됩니다.</p>
+                <p style="font-size:12px;color:#777;line-height:1.6">활성화해서 저장하면 예고 또는 판매 카드가 즉시 표시됩니다. OFF이거나 기간이 끝나면 상품 카드 대신 준비 중 안내가 표시됩니다.</p>
             </div>
 
             <div id="tab-home-notice" class="form-group">
@@ -837,8 +837,8 @@ function orderedMusicEntries(value){
             const live = getCampaignLive(value);
             el.className = 'campaign-status' + (live ? ' live' : '');
             if (live) el.textContent = '저장된 설정: 진행 중 · ' + (value.title || '특별 혜택') + ' · ' + value.link;
-            else if (value.enabled && value.startAt && Date.now() < Number(value.startAt)) el.textContent = '저장된 설정: 오픈 예정 · ' + toLocalInput(value.startAt).replace('T', ' ') + ' (한국 시간)';
             else if (value.enabled && value.endAt && Date.now() >= Number(value.endAt)) el.textContent = '저장된 설정: 기간 종료 · 고객에게 진행 중인 특별 혜택이 없다고 표시됩니다.';
+            else if (value.enabled) el.textContent = '저장된 설정: 예고 노출 중 · 구매 버튼 숨김' + (value.startAt ? ' · 오픈 예정 ' + toLocalInput(value.startAt).replace('T', ' ') + ' (한국 시간)' : '');
             else el.textContent = '저장된 설정: OFF · 고객에게 진행 중인 특별 혜택이 없다고 표시됩니다.';
         }
         function campaignStatus(message, type = '') {
@@ -860,6 +860,10 @@ function orderedMusicEntries(value){
             if (url) image.src = url; else image.removeAttribute('src');
             $('c-preview-title').textContent = $('c-title').value.trim() || '공구 상품명';
             $('c-preview-text').textContent = $('c-text').value.trim() || '상품 소개와 혜택 문구';
+            const start = parseCampaignDate($('c-start').value);
+            const preview = !safeWebUrl($('c-link').value, true) || Number.isNaN(start) || (start !== null && Date.now() < start);
+            $('c-preview-badge').textContent = preview ? '공구 오픈 예정' : ($('c-badge').value.trim() || '공구 진행 중');
+            $('c-preview-action').textContent = preview ? '예고 보기 →' : '공구 보기 →';
         }
         $('c-preview-image').addEventListener('error', () => { $('c-preview-image').hidden = true; });
         function fillCampaign(value) {
@@ -888,7 +892,7 @@ function orderedMusicEntries(value){
             if (files.length > 1 || files.some(file => !campaignImageTypes.includes(file.type) || !file.size || file.size > 5 * 1024 * 1024)) return campaignValidation('사진은 JPG, PNG, WEBP, GIF 중 5MB 이하 파일 1장으로 선택해주세요.');
             if (!files.length && imageUrl === null) return campaignValidation('사진 주소는 2048자 이하의 https:// 주소로 입력해주세요.');
             if (title.length > 80 || text.length > 240 || $('c-badge').value.trim().length > 24 || $('c-button').value.trim().length > 24) return campaignValidation('상품명 80자, 소개 240자, 배지·버튼 문구 24자 이내로 입력해주세요.');
-            if ($('c-enabled').checked && (!link || !title || (!files.length && !imageUrl))) return campaignValidation('활성화하려면 상품명, 사진, 공구 전용 구매 링크를 입력해주세요.');
+            if ($('c-enabled').checked && (!title || (!files.length && !imageUrl))) return campaignValidation('활성화하려면 상품명과 사진을 입력해주세요. 구매 링크는 선택입니다.');
             if (Number.isNaN(startAt) || Number.isNaN(endAt)) return campaignValidation('시작일과 종료일을 올바르게 입력해주세요.');
             if (startAt !== null && endAt !== null && endAt <= startAt) return campaignValidation('종료 시간은 시작 시간보다 뒤여야 합니다.');
             const data = {enabled: $('c-enabled').checked, badge: $('c-badge').value.trim() || '공구 진행 중', title, text, link, buttonText: $('c-button').value.trim() || '공구 구매하러 가기', startAt, endAt, imageUrl: imageUrl || '', updatedAt: firebase.database.ServerValue.TIMESTAMP};
@@ -915,7 +919,7 @@ function orderedMusicEntries(value){
             }, '공구 상품 저장이 완료되었습니다. 홈페이지에서 표시 상태를 확인할 수 있습니다.');
             if (hasAdminSession(epoch)) {
                 document.querySelectorAll('#tab-campaign input, #tab-campaign textarea').forEach(el => el.disabled = false);
-                if (success) { campaignDirty = false; lastCampaign = {...lastCampaign, ...data}; fillCampaign(lastCampaign); showCampaignStatus(lastCampaign); campaignStatus(data.enabled ? '저장되었습니다. 설정한 기간에 홈페이지에 표시됩니다.' : 'OFF 상태로 저장되었습니다. 준비가 되면 활성화해주세요.', 'success'); }
+                if (success) { campaignDirty = false; lastCampaign = {...lastCampaign, ...data}; fillCampaign(lastCampaign); showCampaignStatus(lastCampaign); campaignStatus(data.enabled ? (getCampaignLive(data) ? '저장되었습니다. 홈페이지에 공구와 구매 버튼이 표시됩니다.' : data.endAt && Date.now() >= data.endAt ? '저장되었습니다. 종료 시간이 지나 홈페이지에 표시되지 않습니다.' : '예고로 저장되었습니다. 홈페이지에 표시되며 구매 버튼은 숨겨집니다.') : 'OFF 상태로 저장되었습니다. 준비가 되면 활성화해주세요.', 'success'); }
                 else campaignStatus('저장을 완료하지 못했습니다. 입력한 내용은 유지됩니다. 상단 오류를 확인한 뒤 다시 저장해주세요.', 'error');
             }
         }
